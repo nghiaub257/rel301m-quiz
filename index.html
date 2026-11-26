@@ -202,6 +202,14 @@ pre.math{font-family:var(--mono);font-size:13px;background:var(--surface2);borde
 }
 @media (pointer:coarse){.kc{display:none}.opt{grid-template-columns:34px minmax(0,1fr) 22px}}
 @media (prefers-reduced-motion:no-preference){.opt,.pbtn,.icon,.grid button{transition:border-color .12s,background .12s}}
+.question-timer{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.question-timer[hidden]{display:none}
+.timer-track{flex:1;height:7px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.timer-fill{height:100%;background:var(--ok);border-radius:99px;transform-origin:left;transform:scaleX(1)}
+.timer-label{font-family:var(--mono);font-size:13px;font-weight:600;min-width:42px;text-align:right;color:var(--muted)}
+.timer-reset{width:32px;height:32px;border:1px solid var(--line);border-radius:9px;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted);flex:none}
+.timer-reset:hover{border-color:var(--accent);color:var(--accent)}
+.question-timer.expired .timer-label{color:var(--bad)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 </head>
@@ -397,11 +405,31 @@ function renderGrid(){
     return '<button data-i="'+i+'" class="'+c+'" title="'+esc(PART_LABEL[q.part]+' · câu '+q.n)+'" aria-label="Câu '+(i+1)+'">'+(i+1)+'</button>';
   }).join('');
 }
+var timerKey=null,timerDeadline=0,timerRemaining=60000,timerAnswered=false;
+function updateTimer(){
+  var row=$('questionTimer');if(!row)return;
+  var ms=timerAnswered?timerRemaining:Math.max(0,timerDeadline-Date.now());
+  var sec=Math.ceil(ms/1000);
+  $('timerFill').style.transform='scaleX('+(ms/60000)+')';
+  $('timerLabel').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  $('timerTrack').setAttribute('aria-valuenow',sec);
+  row.classList.toggle('expired',ms===0);
+  $('timerLabel').title=ms===0?'Hết thời gian':'Thời gian còn lại';
+}
+function syncTimer(q,answered){
+  var key=q?store.set+'|'+store.mode+'|'+q.id:null;
+  if(key!==timerKey || (timerAnswered&&!answered)){
+    timerKey=key;timerRemaining=60000;timerDeadline=Date.now()+60000;
+  }else if(answered&&!timerAnswered){timerRemaining=Math.max(0,timerDeadline-Date.now())}
+  timerAnswered=!!answered;
+  updateTimer();
+}
+setInterval(updateTimer,50);
 function renderCard(){
   var q=cur(),c=$('card');
   if(!q){
     c.innerHTML='<div class="empty"><p><b>'+(store.mode==='wrong'?'Chưa có câu làm sai trong bộ này.':'Bộ này chưa có câu hỏi.')+'</b></p><p>'+(store.mode==='wrong'?'Hãy làm vài câu ở chế độ “Ôn từng câu”. Những câu bạn trả lời sai sẽ được gom về đây.':'')+'</p></div>';
-    $('jump').value='';return;
+    syncTimer(null,false);$('jump').value='';return;
   }
   var answered=q.id in store.ans,chosen=answered?store.ans[q.id].split(''):Object.keys(sel).filter(function(k){return sel[k]});
   var multi=isMulti(q),correct=q.ans.split('');
@@ -428,7 +456,8 @@ function renderCard(){
     h+='<div class="verdict '+(ok?'ok':'bad')+'">'+ic(ok?'cc':'xc',22,2.2)+'<div>'+(ok?'Chính xác.':'Chưa đúng. Đáp án: '+q.ans.split('').join(', '))+(q.ansnote?'<small>'+esc(q.ansnote)+'</small>':'')+'</div></div>';
     h+=secHtml('book','Giải thích',q.exp)+secHtml('cap','Kiến thức RL',q.rl)+secHtml('olist','Ví dụ',q.ex)+secHtml('bulb','Mẹo nhớ',q.tip,'tipbox');
   }
-  c.innerHTML=h;
+  c.innerHTML='<div class="question-timer" id="questionTimer"><div class="timer-track" id="timerTrack" role="progressbar" aria-label="Thời gian còn lại" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60"><div class="timer-fill" id="timerFill"></div></div><span class="timer-label" id="timerLabel">1:00</span><button type="button" class="timer-reset" id="timerReset" aria-label="Đặt lại 60 giây" title="Đặt lại 60 giây">'+ic('rotate',17)+'</button></div>'+h;
+  syncTimer(q,answered);
   $('jump').value=store.idx+1;$('jump').max=list.length;
 }
 function renderTop(){
@@ -468,6 +497,7 @@ function choose(L){
 $('card').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   var q=cur();if(!q)return;
+  if(b.id==='timerReset'){timerRemaining=60000;timerDeadline=Date.now()+60000;updateTimer();return}
   if(b.id==='chk'){submit();return}
   if(b.id==='redo'){delete store.ans[q.id];delete store.ok[q.id];sel={};render();return}
   if(b.dataset.l)choose(b.dataset.l);
@@ -516,7 +546,7 @@ $('resetBtn').onclick=function(){
   if(!armed){armed=true;t.textContent='Bấm lần nữa để xóa';setTimeout(function(){armed=false;t.textContent='Xóa tiến độ bộ này'},3000);return}
   armed=false;t.textContent='Xóa tiến độ bộ này';
   Q.filter(setDef().f).forEach(function(q){delete store.ans[q.id];delete store.ok[q.id]});
-  store.idx=0;reload();
+  store.idx=0;timerKey=null;reload();
 };
 
 /* ---------- Sync by code: progress travels as a short pasted string, no server ---------- */
