@@ -405,10 +405,10 @@ function renderGrid(){
     return '<button data-i="'+i+'" class="'+c+'" title="'+esc(PART_LABEL[q.part]+' · câu '+q.n)+'" aria-label="Câu '+(i+1)+'">'+(i+1)+'</button>';
   }).join('');
 }
-var timerKey=null,timerDeadline=0,timerRemaining=60000,timerAnswered=false;
+var timerKey=null,timerDeadline=0,timerAnswered=false;
 function updateTimer(){
   var row=$('questionTimer');if(!row)return;
-  var ms=timerAnswered?timerRemaining:Math.max(0,timerDeadline-Date.now());
+  var ms=Math.max(0,timerDeadline-Date.now());
   var sec=Math.ceil(ms/1000);
   $('timerFill').style.transform='scaleX('+(ms/60000)+')';
   $('timerLabel').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
@@ -419,8 +419,8 @@ function updateTimer(){
 function syncTimer(q,answered){
   var key=q?store.set+'|'+store.mode+'|'+q.id:null;
   if(key!==timerKey || (timerAnswered&&!answered)){
-    timerKey=key;timerRemaining=60000;timerDeadline=Date.now()+60000;
-  }else if(answered&&!timerAnswered){timerRemaining=Math.max(0,timerDeadline-Date.now())}
+    timerKey=key;timerDeadline=Date.now()+60000;
+  }
   timerAnswered=!!answered;
   updateTimer();
 }
@@ -497,7 +497,7 @@ function choose(L){
 $('card').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   var q=cur();if(!q)return;
-  if(b.id==='timerReset'){timerRemaining=60000;timerDeadline=Date.now()+60000;updateTimer();return}
+  if(b.id==='timerReset'){timerDeadline=Date.now()+60000;updateTimer();return}
   if(b.id==='chk'){submit();return}
   if(b.id==='redo'){delete store.ans[q.id];delete store.ok[q.id];sel={};render();return}
   if(b.dataset.l)choose(b.dataset.l);
