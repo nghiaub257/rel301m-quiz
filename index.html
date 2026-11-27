@@ -202,7 +202,8 @@ pre.math{font-family:var(--mono);font-size:13px;background:var(--surface2);borde
 }
 @media (pointer:coarse){.kc{display:none}.opt{grid-template-columns:34px minmax(0,1fr) 22px}}
 @media (prefers-reduced-motion:no-preference){.opt,.pbtn,.icon,.grid button{transition:border-color .12s,background .12s}}
-.question-timer{display:flex;align-items:center;gap:10px;margin:0 0 16px}
+.question-timer{position:sticky;top:var(--timer-sticky-top,0px);z-index:15;display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:8px 0;background:var(--surface);box-shadow:0 6px 8px -8px var(--muted)}
+@media (max-width:860px){.question-timer{top:0}}
 .question-timer[hidden]{display:none}
 .timer-track{flex:1;height:7px;border-radius:99px;background:var(--surface2);overflow:hidden}
 .timer-fill{height:100%;background:var(--ok);border-radius:99px;transform-origin:left;transform:scaleX(1)}
@@ -615,6 +616,13 @@ document.addEventListener('keydown',function(e){
   else if(/^[a-hA-H]$/.test(e.key)&&q)choose(e.key.toUpperCase());
 });
 window.addEventListener('load',function(){if(window.katex)renderCard()});
+function updateTimerOffset(){
+  var header=document.querySelector('.top');
+  if(header)rootEl.style.setProperty('--timer-sticky-top',Math.ceil(header.getBoundingClientRect().height)+'px');
+}
+if(window.ResizeObserver){var timerHeaderObserver=new ResizeObserver(updateTimerOffset);timerHeaderObserver.observe(document.querySelector('.top'))}
+window.addEventListener('resize',updateTimerOffset);
+updateTimerOffset();
 hydrate();applyTheme();buildList();render();
 })();
 </script>
